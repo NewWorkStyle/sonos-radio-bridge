@@ -1,0 +1,9 @@
+data/
+config.env
+start.sh
+bridge.log
+__pycache__/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2433">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Radio für Sonos</title>
+<style>
+  :root {
+    --bg: #f4f2ee; --card: #ffffff; --ink: #1d2433; --muted: #6b7280;
+    --accent: #c2410c; --accent-soft: #fde7da; --line: #e5e1da; --ok: #15803d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171f; --card: #1d2230; --ink: #eef0f4; --muted: #9aa3b2;
+            --accent: #fb923c; --accent-soft: #3a2a20; --line: #2c3344; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--ink); padding-bottom: 140px; }
+  header { padding: 18px 16px 8px; max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 12px; letter-spacing: -0.01em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+       margin: 22px 0 8px; font-weight: 600; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  select, input, button { font: inherit; color: inherit; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  select, input[type=text], input[type=url] {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card); min-height: 44px; }
+  button { border: 0; border-radius: 10px; padding: 10px 14px; min-height: 44px; cursor: pointer;
+           background: var(--accent); color: #fff; font-weight: 600; white-space: nowrap; }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  button.icon { min-width: 44px; padding: 8px; background: transparent; color: var(--muted); font-size: 20px; }
+  button.icon.on { color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px;
+          display: flex; flex-direction: column; gap: 8px; cursor: pointer; position: relative;
+          min-height: 110px; transition: transform .08s; }
+  .tile:active { transform: scale(.97); }
+  .tile.playing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .tile img, .logo { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: var(--accent-soft); }
+  .logo { display: grid; place-items: center; font-weight: 700; color: var(--accent); }
+  .tile .name { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+  .tile .menu { position: absolute; top: 4px; right: 2px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 10px;
+          display: flex; gap: 10px; align-items: center; }
+  .item .meta { flex: 1; min-width: 0; }
+  .item .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .sub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px;
+           background: var(--accent-soft); color: var(--accent); font-weight: 600; margin-right: 4px; }
+  .empty { color: var(--muted); padding: 14px; text-align: center; border: 1px dashed var(--line); border-radius: 12px; }
+  .player { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
+            padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .player .inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+  .now { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .now small { display: block; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+  input[type=range] { flex: 1; accent-color: var(--accent); height: 32px; }
+  .toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+           padding: 10px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none;
+           max-width: 90vw; z-index: 10; }
+  .toast.show { opacity: 1; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); font-size: 14px; }
+  dialog { border: 0; border-radius: 16px; padding: 18px; background: var(--card); color: var(--ink); width: min(420px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  code { font-size: 12px; overflow-wrap: anywhere; background: var(--bg); padding: 6px; border-radius: 6px; display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📻 Radio für Sonos</h1>
+  <div class="row">
+    <select id="speaker" aria-label="Lautsprecher"><option>Suche Lautsprecher …</option></select>
+    <button class="ghost" id="refresh" title="Lautsprecher neu suchen">↻</button>
+  </div>
+</header>
+
+<main>
+  <h2>Favoriten</h2>
+  <div id="favorites" class="grid"></div>
+
+  <div id="recentWrap" hidden>
+    <h2>Zuletzt gehört</h2>
+    <div id="recent" class="list"></div>
+  </div>
+
+  <h2>Sender suchen</h2>
+  <form id="searchForm" class="row">
+    <input type="text" id="q" placeholder="z. B. WDR 2, NDR 1, Deutschlandfunk" autocomplete="off">
+    <button type="submit">Suchen</button>
+  </form>
+  <div id="results" class="list" style="margin-top:10px"></div>
+
+  <details>
+    <summary>Eigene Stream-Adresse hinzufügen</summary>
+    <p>Falls ein Sender in der Suche fehlt: Stream-Adresse (meist auf der Website des Senders unter „Webradio“ / „Stream-URL“) hier einfügen.</p>
+    <form id="addForm" class="list">
+      <input type="text" id="addName" placeholder="Name, z. B. Radio Bremen Eins" required>
+      <input type="url" id="addUrl" placeholder="https://…" required>
+      <button type="submit">Als Favorit speichern</button>
+    </form>
+  </details>
+</main>
+
+<div class="player">
+  <div class="inner">
+    <div class="now" id="now">Nichts ausgewählt<small id="nowSub">&nbsp;</small></div>
+    <div class="row">
+      <button class="icon" id="playPause" title="Pause/Weiter">⏯</button>
+      <button class="icon" id="stop" title="Stopp">⏹</button>
+      <span aria-hidden="true">🔈</span>
+      <input type="range" id="volume" min="0" max="100" value="20" aria-label="Lautstärke">
+      <span id="volVal" style="width:32px;text-align:right;color:var(--muted)">–</span>
+    </div>
+  </div>
+</div>
+
+<dialog id="menu">
+  <div id="menuTitle" style="font-weight:700;font-size:18px"></div>
+  <div class="actions">
+    <button id="mRename" class="ghost">Umbenennen</button>
+    <button id="mCopy" class="ghost">Adresse für die alte Sonos-App kopieren</button>
+    <code id="mUrl"></code>
+    <button id="mRemove" class="ghost" style="color:#b91c1c">Aus Favoriten entfernen</button>
+    <button id="mClose">Schließen</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = { stations: { favorites: [], recent: [] }, playingId: null, menuStation: null, playing: false };
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600);
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    method: opts.method || (opts.body ? "POST" : "GET"),
+    headers: opts.body ? { "Content-Type": "application/json" } : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+const speakerIp = () => $("speaker").value;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+function logo(st) {
+  const initials = esc((st.name || "?").replace(/[^\p{L}\p{N} ]/gu, "").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase());
+  if (st.favicon && /^https:/i.test(st.favicon))
+    return `<img src="${esc(st.favicon)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=logo>${initials}</div>'">`;
+  return `<div class="logo">${initials}</div>`;
+}
+
+// ---------- Lautsprecher ----------
+async function loadSpeakers(refresh = false) {
+  const sel = $("speaker");
+  sel.innerHTML = "<option>Suche Lautsprecher …</option>";
+  try {
+    const list = await api("/api/speakers" + (refresh ? "?refresh=1" : ""));
+    if (!list.length) { sel.innerHTML = "<option value=''>Keine Sonos gefunden</option>"; return; }
+    sel.innerHTML = list.map(s =>
+      `<option value="${esc(s.ip)}">${esc(s.name)}${s.is_coordinator ? "" : " (in Gruppe)"}</option>`).join("");
+    const saved = localStorage.getItem("speaker");
+    if (saved && list.some(s => s.ip === saved)) sel.value = saved;
+    pollStatus();
+  } catch (e) { sel.innerHTML = "<option value=''>Fehler: " + esc(e.message) + "</option>"; }
+}
+$("speaker").onchange = () => { localStorage.setItem("speaker", speakerIp()); pollStatus(); };
+$("refresh").onclick = () => loadSpeakers(true);
+
+// ---------- Sender ----------
+async function loadStations() {
+  state.stations = await api("/api/stations");
+  renderStations();
+}
+function renderStations() {
+  const { favorites, recent } = state.stations;
+  $("favorites").innerHTML = favorites.length ? favorites.map(st => `
+    <div class="tile ${st.id === state.playingId ? "playing" : ""}" data-id="${st.id}">
+      ${logo(st)}<div class="name">${esc(st.name)}</div>
+      <button class="icon menu" data-menu="${st.id}" aria-label="Optionen">⋯</button>
+    </div>`).join("")
+    : `<div class="empty" style="grid-column:1/-1">Noch keine Favoriten. Suche unten einen Sender und tippe auf ☆.</div>`;
+  $("recentWrap").hidden = !recent.length;
+  $("recent").innerHTML = recent.map(st => itemHtml(st, false, st.id)).join("");
+}
+function itemHtml(st, isResult, id) {
+  const sub = isResult
+    ? [st.https ? '<span class="badge">HTTPS</span>' : "", esc(st.country), esc(st.codec), st.bitrate ? st.bitrate + " kbit/s" : "", esc((st.tags || "").split(",").slice(0, 3).join(", "))].filter(Boolean).join(" · ")
+    : "";
+  return `<div class="item" ${id ? `data-id="${id}"` : ""} ${isResult ? `data-result="${esc(JSON.stringify(st))}"` : ""}>
+    ${logo(st)}
+    <div class="meta"><div class="name">${esc(st.name)}</div><div class="sub">${sub}</div></div>
+    <button class="icon" data-fav="1" aria-label="Zu Favoriten">☆</button>
+    <button data-play="1">▶</button>
+  </div>`;
+}
+
+async function play(payload, label) {
+  if (!speakerIp()) return toast("Bitte zuerst einen Lautsprecher wählen");
+  toast("Starte " + label + " …");
+  try {
+    const r = await api("/api/play", { body: { ip: speakerIp(), ...payload } });
+    state.playingId = r.station.id;
+    await loadStations();
+    setTimeout(pollStatus, 1500);
+  } catch (e) { toast("Fehler: " + e.message); }
+}
+
+document.addEventListener("click", async (ev) => {
+  const menuBtn = ev.target.closest("[data-menu]");
+  if (menuBtn) { ev.stopPropagation(); return openMenu(menuBtn.dataset.menu); }
+  const item = ev.target.closest("[data-id], [data-result]");
+  if (!item) return;
+  const result = item.dataset.result ? JSON.parse(item.dataset.result) : null;
+  if (ev.target.closest("[data-fav]")) {
+    if (result) await api("/api/stations", { body: result });
+    else await api("/api/stations/" + item.dataset.id, { body: { favorite: true } });
+    toast("Als Favorit gespeichert ⭐");
+    return loadStations();
+  }
+  if (result) return play({ name: result.name, url: result.url, favicon: result.favicon }, result.name);
+  const all = [...state.stations.favorites, ...state.stations.recent];
+  const st = all.find(s => s.id === item.dataset.id);
+  if (st) play({ id: st.id }, st.name);
+});
+
+// ---------- Suche ----------
+$("searchForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const q = $("q").value.trim(); if (!q) return;
+  $("results").innerHTML = `<div class="empty">Suche …</div>`;
+  try {
+    const res = await api("/api/search?q=" + encodeURIComponent(q));
+    $("results").innerHTML = res.length ? res.map(st => itemHtml(st, true)).join("") : `<div class="empty">Nichts gefunden.</div>`;
+  } catch (e) { $("results").innerHTML = `<div class="empty">Fehler: ${esc(e.message)}</div>`; }
+};
+$("addForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    await api("/api/stations", { body: { name: $("addName").value, url: $("addUrl").value } });
+    $("addForm").reset(); toast("Gespeichert ⭐"); loadStations();
+  } catch (e) { toast("Fehler: " + e.message); }
+};
+
+// ---------- Menü ----------
+function openMenu(id) {
+  const st = state.stations.favorites.find(s => s.id === id); if (!st) return;
+  state.menuStation = st;
+  $("menuTitle").textContent = st.name;
+  $("mUrl").textContent = st.bridge_url;
+  $("menu").showModal();
+}
+$("mClose").onclick = () => $("menu").close();
+$("mRemove").onclick = async () => {
+  await api("/api/stations/" + state.menuStation.id, { body: { favorite: false } });
+  $("menu").close(); loadStations();
+};
+$("mRename").onclick = async () => {
+  const name = prompt("Neuer Name:", state.menuStation.name);
+  if (!name) return;
+  await api("/api/stations/" + state.menuStation.id, { body: { name } });
+  $("menu").close(); loadStations();
+};
+$("mCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(state.menuStation.bridge_url); toast("Adresse kopiert"); }
+  catch { toast("Bitte die Adresse unten markieren und kopieren"); }
+};
+
+// ---------- Player ----------
+let volTimer;
+$("volume").oninput = () => {
+  $("volVal").textContent = $("volume").value;
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => api("/api/volume", { body: { ip: speakerIp(), volume: +$("volume").value } }).catch(e => toast(e.message)), 150);
+};
+$("stop").onclick = () => api("/api/stop", { body: { ip: speakerIp() } }).then(pollStatus).catch(e => toast(e.message));
+$("playPause").onclick = () =>
+  api(state.playing ? "/api/pause" : "/api/resume", { body: { ip: speakerIp() } })
+    .then(() => setTimeout(pollStatus, 600)).catch(e => toast(e.message));
+
+let lastVolTouch = 0;
+$("volume").addEventListener("pointerdown", () => lastVolTouch = Date.now());
+async function pollStatus() {
+  if (!speakerIp()) return;
+  try {
+    const s = await api("/api/status?ip=" + encodeURIComponent(speakerIp()));
+    state.playing = s.state === "PLAYING" || s.state === "TRANSITIONING";
+    const label = { PLAYING: "läuft", PAUSED_PLAYBACK: "pausiert", STOPPED: "gestoppt", TRANSITIONING: "verbinde …" }[s.state] || "";
+    $("now").firstChild.textContent = s.station || "Nichts ausgewählt";
+    $("nowSub").textContent = [label, [s.artist, s.title].filter(Boolean).join(" – ")].filter(Boolean).join(" · ") || " ";
+    if (Date.now() - lastVolTouch > 3000 && typeof s.volume === "number") {
+      $("volume").value = s.volume; $("volVal").textContent = s.volume;
+    }
+  } catch { /* still */ }
+}
+setInterval(pollStatus, 5000);
+
+loadSpeakers();
+loadStations();
+</script>
+</body>
+</html>

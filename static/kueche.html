@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14171f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Küchenradio</title>
+<style>
+  :root { --bg:#14171f; --card:#1f2533; --ink:#f3f4f6; --muted:#9aa3b2; --accent:#fb923c; --line:#2f3747; --danger:#f87171; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:18px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;
+         display:flex; flex-direction:column; padding:max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+         gap:14px; user-select:none; }
+  button, input, select { font:inherit; color:inherit; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .clock { font-size:44px; font-weight:700; letter-spacing:-0.02em; font-variant-numeric:tabular-nums; }
+  .date { color:var(--muted); font-size:16px; }
+  select { font-size:15px; color:var(--muted); background:transparent; border:1px solid var(--line);
+           border-radius:10px; padding:6px 8px; max-width:45vw; }
+
+  .stations { flex:1; min-height:0; overflow-y:auto; display:grid; gap:12px; grid-template-columns:1fr 1fr;
+              grid-auto-rows:minmax(130px, 1fr); align-content:stretch; }
+  .st { background:var(--card); border:3px solid transparent; border-radius:22px; display:flex; flex-direction:column;
+        align-items:center; justify-content:center; gap:6px; font-size:22px; font-weight:700; text-align:center;
+        padding:12px; cursor:pointer; color:var(--ink); transition:transform .08s; position:relative; overflow:hidden; }
+  .st:active { transform:scale(.97); }
+  .st .ico { font-size:38px; }
+  .st img.ico { width:52px; height:52px; object-fit:contain; border-radius:12px; background:#fff1; }
+  .st .nm { overflow-wrap:anywhere; }
+  .st.on { border-color:var(--accent); background:#2b2420; }
+  .st .state { font-size:14px; font-weight:500; color:var(--accent); min-height:18px; }
+  .st.add { border:3px dashed var(--line); background:transparent; color:var(--muted); font-weight:600; }
+  .edit .st:not(.add) { border:3px dashed var(--accent); cursor:default; padding-bottom:58px; }
+  .edit .st:active { transform:none; }
+  .tools { display:none; position:absolute; inset:auto 0 0 0; justify-content:space-between; padding:6px; }
+  .edit .tools { display:flex; }
+  .tools button { border:0; border-radius:12px; min-width:46px; min-height:42px; background:#0006; font-size:20px; cursor:pointer; }
+  .tools .del { background:#7f1d1d; }
+
+  .now { text-align:center; color:var(--muted); font-size:16px; min-height:22px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .controls { display:grid; grid-template-columns:1fr 1.2fr 1fr; gap:12px; }
+  .controls button { font-size:34px; font-weight:700; background:var(--card); border:0; border-radius:20px; min-height:80px; cursor:pointer; }
+  .controls button:active { background:#2c3446; }
+  .controls .stop { font-size:22px; }
+  .vol { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:var(--card); border-radius:20px; }
+  .vol b { font-size:30px; font-variant-numeric:tabular-nums; }
+  .vol span { font-size:13px; color:var(--muted); }
+  .bar { height:6px; width:70%; background:var(--line); border-radius:3px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); width:0; transition:width .2s; }
+  .foot { display:flex; justify-content:space-between; align-items:center; font-size:15px; color:var(--muted); gap:10px; }
+  .foot button, .foot a { background:transparent; border:1px solid var(--line); border-radius:10px; padding:8px 12px; color:var(--muted);
+                          text-decoration:none; cursor:pointer; }
+  .foot button.on { background:var(--accent); color:#1a1a1a; border-color:var(--accent); font-weight:700; }
+
+  /* Sender hinzufügen */
+  .sheet { position:fixed; inset:0; background:var(--bg); display:none; flex-direction:column; gap:12px;
+           padding:max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); z-index:5; }
+  .sheet.open { display:flex; }
+  .sheet h2 { margin:0; font-size:24px; }
+  .sheet .head { display:flex; justify-content:space-between; align-items:center; }
+  .sheet .close { background:var(--card); border:0; border-radius:14px; min-width:56px; min-height:52px; font-size:24px; cursor:pointer; }
+  .search { display:flex; gap:8px; }
+  .search input { flex:1; min-width:0; background:var(--card); border:2px solid var(--line); border-radius:14px; padding:12px 14px;
+                  font-size:20px; min-height:56px; user-select:text; }
+  .search input:focus { outline:none; border-color:var(--accent); }
+  .search button, .big { background:var(--accent); color:#1a1a1a; border:0; border-radius:14px; padding:0 18px; min-height:56px;
+                         font-weight:700; cursor:pointer; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chips button { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:8px 14px; cursor:pointer; font-size:16px; }
+  .results { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+  .res { background:var(--card); border-radius:16px; padding:10px; display:flex; gap:10px; align-items:center; }
+  .res .logo { width:48px; height:48px; border-radius:10px; object-fit:contain; background:#fff1; flex:none;
+               display:grid; place-items:center; font-size:26px; }
+  .res .meta { flex:1; min-width:0; }
+  .res .nm { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .res .sub { color:var(--muted); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .res button { border:0; border-radius:12px; min-height:48px; min-width:52px; font-size:20px; cursor:pointer; background:#2c3446; }
+  .res button.save { background:var(--accent); color:#1a1a1a; font-weight:700; font-size:16px; padding:0 12px; }
+  .res button.saved { background:#14532d; color:#bbf7d0; }
+  .hint { color:var(--muted); text-align:center; padding:20px 10px; }
+  details { background:var(--card); border-radius:14px; padding:10px 12px; }
+  summary { cursor:pointer; color:var(--muted); }
+  details .col { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  details input { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:12px; min-height:50px; user-select:text; }
+
+  .msg { position:fixed; inset:auto 14px 120px; background:#fff; color:#111; padding:14px; border-radius:14px;
+         text-align:center; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; z-index:10; }
+  .msg.show { opacity:1; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div><div class="clock" id="clock">--:--</div><div class="date" id="date"></div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <select id="speaker" aria-label="Lautsprecher"></select>
+      <button id="ipBtn" hidden style="background:var(--accent);color:#1a1a1a;border:0;border-radius:10px;padding:8px 12px;font-weight:700;font-size:15px">Sonos-IP eingeben</button>
+    </div>
+  </div>
+
+  <div class="stations" id="stations"></div>
+  <div class="now" id="now">&nbsp;</div>
+
+  <div class="controls">
+    <button id="down" aria-label="Leiser">−</button>
+    <div class="vol"><span>Lautstärke</span><b id="vol">–</b><div class="bar"><i id="bar"></i></div></div>
+    <button id="up" aria-label="Lauter">+</button>
+  </div>
+  <div class="controls" style="grid-template-columns:1fr">
+    <button class="stop" id="stop">⏹ Ausschalten</button>
+  </div>
+
+  <div class="foot">
+    <button id="editBtn">✏️ Sender bearbeiten</button>
+    <span id="conn"></span>
+    <a href="/">Mehr …</a>
+  </div>
+
+  <!-- Sender hinzufügen -->
+  <div class="sheet" id="sheet" role="dialog" aria-label="Sender hinzufügen">
+    <div class="head"><h2>Sender hinzufügen</h2><button class="close" id="closeSheet" aria-label="Schließen">✕</button></div>
+    <form class="search" id="searchForm">
+      <input id="q" type="search" placeholder="Sendername, z. B. 1LIVE" autocomplete="off" enterkeyhint="search">
+      <button type="submit">Suchen</button>
+    </form>
+    <div class="chips" id="chips"></div>
+    <div class="results" id="results">
+      <div class="hint">Tippe einen Sendernamen ein oder wähle oben einen Vorschlag.<br>
+        Mit <b>▶</b> kannst du probehören, mit <b>＋ Speichern</b> kommt der Sender als Knopf auf den Startbildschirm.</div>
+    </div>
+    <details>
+      <summary>Sender nicht dabei? Eigene Stream-Adresse eingeben</summary>
+      <form class="col" id="ownForm">
+        <input id="ownName" placeholder="Name des Senders" required>
+        <input id="ownUrl" type="url" placeholder="https://… (Stream- oder Playlist-Adresse)" required>
+        <button class="big" type="submit">＋ Speichern</button>
+      </form>
+    </details>
+  </div>
+
+  <div class="msg" id="msg"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const S = { speakers: [], favorites: [], status: {}, volume: null, busy: false, edit: false, savedUrls: new Set() };
+const ICONS = { "wdr": "📻", "klassik": "🎻", "dlf": "🗞️", "deutschlandfunk": "🗞️", "jazz": "🎷", "schlager": "🎤",
+                "rock": "🎸", "kinder": "🧸", "news": "🗞️", "kirche": "⛪", "domradio": "⛪", "country": "🤠", "1live": "⚡" };
+const icon = (n) => { const k = Object.keys(ICONS).find(k => n.toLowerCase().replace(/\s/g, "").includes(k)); return k ? ICONS[k] : "📻"; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const SUGGEST = ["1LIVE", "WDR 4", "WDR 5", "Deutschlandfunk", "Radio MK", "Radio Sauerland", "Schlager", "Klassik", "Jazz", "Kinderradio", "Domradio", "Oldies"];
+
+function msg(t) { const m = $("msg"); m.textContent = t; m.classList.add("show"); clearTimeout(m._t); m._t = setTimeout(() => m.classList.remove("show"), 2600); }
+async function api(path, body, method) {
+  const r = await fetch(path, { method: method || (body ? "POST" : "GET"),
+    headers: body ? { "Content-Type":"application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+}
+const ip = () => $("speaker").value;
+
+// ---------- Uhr & Bildschirm ----------
+function tick() {
+  const d = new Date();
+  $("clock").textContent = d.toLocaleTimeString("de-DE", { hour:"2-digit", minute:"2-digit" });
+  $("date").textContent = d.toLocaleDateString("de-DE", { weekday:"long", day:"numeric", month:"long" });
+}
+setInterval(tick, 10000); tick();
+async function keepAwake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && keepAwake());
+keepAwake();
+
+// ---------- Lautsprecher ----------
+async function loadSpeakers(refresh) {
+  try { S.speakers = await api("/api/speakers" + (refresh ? "?refresh=1" : "")); } catch { S.speakers = []; }
+  const sel = $("speaker");
+  $("ipBtn").hidden = S.speakers.length > 0;
+  if (!S.speakers.length) { sel.innerHTML = "<option value=''>Sonos nicht gefunden</option>"; sel.style.visibility = "visible";
+                            clearTimeout(loadSpeakers._t); loadSpeakers._t = setTimeout(() => loadSpeakers(true), 15000); return; }
+  sel.innerHTML = S.speakers.map(s => `<option value="${esc(s.ip)}">${esc(s.name)}</option>`).join("");
+  const saved = localStorage.getItem("speaker");
+  if (saved && S.speakers.some(s => s.ip === saved)) sel.value = saved;
+  sel.style.visibility = S.speakers.length > 1 ? "visible" : "hidden";
+  poll();
+}
+$("speaker").onchange = () => { localStorage.setItem("speaker", ip()); poll(); };
+$("ipBtn").onclick = async () => {
+  let current = "";
+  try { current = (await api("/api/settings")).sonos_ip || ""; } catch {}
+  const val = prompt("IP-Adresse der Sonos\n(steht in der Sonos-App unter Einstellungen → System → Über mein Sonos-System, z. B. 192.168.178.50):", current);
+  if (val === null) return;
+  await api("/api/settings", { sonos_ip: val.trim() }).catch(e => msg(e.message));
+  $("speaker").innerHTML = "<option value=''>Suche …</option>";
+  loadSpeakers(true);
+};
+
+// ---------- Sender-Knöpfe ----------
+async function loadStations() {
+  const d = await api("/api/stations");
+  S.favorites = d.favorites;
+  S.savedUrls = new Set(d.favorites.map(f => f.url));
+  render();
+}
+function tileIcon(st) {
+  return st.favicon && /^https:/i.test(st.favicon)
+    ? `<img class="ico" src="${esc(st.favicon)}" alt="" onerror="this.outerHTML='<div class=ico>${icon(st.name)}</div>'">`
+    : `<div class="ico">${icon(st.name)}</div>`;
+}
+function render() {
+  const playing = (S.status.station || "").toLowerCase();
+  const active = S.status.state === "PLAYING" || S.status.state === "TRANSITIONING";
+  const tiles = S.favorites.map((st, i) => {
+    const on = !S.edit && active && playing === st.name.toLowerCase();
+    return `<div class="st ${on ? "on" : ""}" data-id="${st.id}">
+      ${tileIcon(st)}<div class="nm">${esc(st.name)}</div>
+      <div class="state">${on ? (S.status.state === "TRANSITIONING" ? "verbinde …" : "läuft") : ""}</div>
+      <div class="tools">
+        <button data-move="-1" ${i === 0 ? "disabled style=opacity:.3" : ""} aria-label="Nach vorne">◀</button>
+        <button class="del" data-del="1" aria-label="Entfernen">🗑</button>
+        <button data-move="1" ${i === S.favorites.length - 1 ? "disabled style=opacity:.3" : ""} aria-label="Nach hinten">▶</button>
+      </div></div>`;
+  });
+  tiles.push(`<div class="st add" id="addTile"><div class="ico">＋</div><div>Sender hinzufügen</div></div>`);
+  $("stations").innerHTML = tiles.join("");
+  $("stations").classList.toggle("edit", S.edit);
+  const np = [S.status.artist, S.status.title].filter(Boolean).join(" – ");
+  $("now").textContent = active ? (np || " ") : (S.status.state ? "Radio ist aus" : " ");
+  if (S.volume !== null) { $("vol").textContent = S.volume; $("bar").style.width = S.volume + "%"; }
+}
+
+$("stations").addEventListener("click", async (ev) => {
+  if (ev.target.closest("#addTile")) return openSheet();
+  const t = ev.target.closest("[data-id]"); if (!t) return;
+  const idx = S.favorites.findIndex(s => s.id === t.dataset.id);
+  const st = S.favorites[idx];
+  if (S.edit) {
+    const mv = ev.target.closest("[data-move]");
+    if (mv) {
+      const j = idx + Number(mv.dataset.move);
+      if (j < 0 || j >= S.favorites.length) return;
+      [S.favorites[idx], S.favorites[j]] = [S.favorites[j], S.favorites[idx]];
+      render();
+      return api("/api/stations/order", { ids: S.favorites.map(f => f.id) }).catch(e => msg(e.message));
+    }
+    if (ev.target.closest("[data-del]")) {
+      if (!confirm(`„${st.name}“ wirklich entfernen?`)) return;
+      await api("/api/stations/" + st.id, { favorite: false });
+      msg("Entfernt"); return loadStations();
+    }
+    return;
+  }
+  playStation({ id: st.id }, st.name);
+});
+
+async function playStation(payload, name) {
+  if (S.busy) return;
+  if (!ip()) return msg("Kein Sonos-Lautsprecher gefunden");
+  S.busy = true; S.status = { ...S.status, station: name, state: "TRANSITIONING" }; render();
+  try { await api("/api/play", { ip: ip(), ...payload }); }
+  catch (e) { msg("Klappt gerade nicht: " + e.message); }
+  S.busy = false; setTimeout(poll, 1500); setTimeout(poll, 4000);
+}
+
+$("editBtn").onclick = () => {
+  S.edit = !S.edit;
+  $("editBtn").classList.toggle("on", S.edit);
+  $("editBtn").textContent = S.edit ? "✓ Fertig" : "✏️ Sender bearbeiten";
+  render();
+};
+
+// ---------- Sender hinzufügen ----------
+$("chips").innerHTML = SUGGEST.map(s => `<button type="button">${esc(s)}</button>`).join("");
+$("chips").onclick = (ev) => { const b = ev.target.closest("button"); if (b) { $("q").value = b.textContent; search(); } };
+function openSheet() { $("sheet").classList.add("open"); }
+$("closeSheet").onclick = () => { $("sheet").classList.remove("open"); loadStations(); };
+$("searchForm").onsubmit = (ev) => { ev.preventDefault(); $("q").blur(); search(); };
+
+let results = [];
+async function search() {
+  const q = $("q").value.trim(); if (!q) return;
+  $("results").innerHTML = `<div class="hint">Suche „${esc(q)}“ …</div>`;
+  try {
+    results = await api("/api/search?q=" + encodeURIComponent(q));
+    renderResults();
+  } catch (e) { $("results").innerHTML = `<div class="hint">Die Suche klappt gerade nicht.<br><small>${esc(e.message)}</small></div>`; }
+}
+function renderResults() {
+  if (!results.length) { $("results").innerHTML = `<div class="hint">Nichts gefunden. Anders schreiben oder kürzer suchen.</div>`; return; }
+  $("results").innerHTML = results.map((r, i) => {
+    const saved = S.savedUrls.has(r.url);
+    const logo = r.favicon && /^https:/i.test(r.favicon)
+      ? `<img class="logo" src="${esc(r.favicon)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=logo>📻</div>'">`
+      : `<div class="logo">📻</div>`;
+    const sub = [r.country, r.bitrate ? r.bitrate + " kbit/s" : "", (r.tags || "").split(",").slice(0, 2).join(", ")].filter(Boolean).join(" · ");
+    return `<div class="res" data-i="${i}">${logo}
+      <div class="meta"><div class="nm">${esc(r.name)}</div><div class="sub">${esc(sub)}</div></div>
+      <button data-try="1" aria-label="Probehören">▶</button>
+      <button class="save ${saved ? "saved" : ""}" data-save="1">${saved ? "✓ Gespeichert" : "＋ Speichern"}</button></div>`;
+  }).join("");
+}
+$("results").addEventListener("click", async (ev) => {
+  const row = ev.target.closest("[data-i]"); if (!row) return;
+  const r = results[+row.dataset.i];
+  if (ev.target.closest("[data-try]")) { msg("Spiele " + r.name + " …"); return playStation({ name: r.name, url: r.url, favicon: r.favicon }, r.name); }
+  if (ev.target.closest("[data-save]")) {
+    if (S.savedUrls.has(r.url)) return;
+    try {
+      await api("/api/stations", { name: r.name, url: r.url, favicon: r.favicon });
+      S.savedUrls.add(r.url); renderResults(); msg("„" + r.name + "“ gespeichert ⭐");
+    } catch (e) { msg(e.message); }
+  }
+});
+$("ownForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    await api("/api/stations", { name: $("ownName").value.trim(), url: $("ownUrl").value.trim() });
+    $("ownForm").reset(); msg("Gespeichert ⭐"); loadStations();
+  } catch (e) { msg(e.message); }
+};
+
+// ---------- Lautstärke & Status ----------
+let volTimer, lastVolChange = 0;
+function changeVol(delta) {
+  if (S.volume === null || !ip()) return;
+  S.volume = Math.max(0, Math.min(100, S.volume + delta)); lastVolChange = Date.now(); render();
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => api("/api/volume", { ip: ip(), volume: S.volume }).catch(e => msg(e.message)), 200);
+}
+$("down").onclick = () => changeVol(-3);
+$("up").onclick = () => changeVol(+3);
+$("stop").onclick = () => ip() && api("/api/stop", { ip: ip() }).then(() => setTimeout(poll, 500)).catch(e => msg(e.message));
+
+async function poll() {
+  if (!ip()) return;
+  try {
+    const s = await api("/api/status?ip=" + encodeURIComponent(ip()));
+    S.status = s;
+    if (Date.now() - lastVolChange > 3000 && typeof s.volume === "number") S.volume = s.volume;
+    $("conn").textContent = "";
+  } catch { $("conn").textContent = "⚠️ Sonos nicht erreichbar"; }
+  if (!S.edit) render();
+}
+setInterval(poll, 5000);
+
+loadStations().then(() => loadSpeakers(false));
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+name: Küchenradio-App bauen
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "static/**"
+      - ".github/workflows/kuechenradio-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: App bauen
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: App-Datei bereitlegen
+        run: cp android/app/build/outputs/apk/release/app-release.apk Kuechenradio.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kuechenradio
+          path: Kuechenradio.apk
+
+      - name: Als Download veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kuechenradio-latest
+          name: Küchenradio – neueste Version
+          target_commitish: ${{ github.sha }}
+          prerelease: false
+          make_latest: true
+          body: |
+            **Küchenradio** für alte Sonos-Lautsprecher (Version 1.0.${{ github.run_number }})
+
+            Installation: `Kuechenradio.apk` auf dem Android-Handy herunterladen, antippen und „Installieren“ wählen.
+            Ein Update wird genauso installiert – gespeicherte Sender bleiben erhalten.
+          files: Kuechenradio.apk
